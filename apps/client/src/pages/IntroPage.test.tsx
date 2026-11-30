@@ -16,8 +16,8 @@ describe('IntroPage', () => {
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'Type your name.',
       'Read each question.',
-      'Tap the answer you think is right.',
-      'Press Next to go on.',
+      'Tap or type the answer you think is right.',
+      'Press Next or Submit to go on.',
       'See your score at the end!',
     ]);
     expect(screen.getByText('2 questions · 0 done · 2 left')).toBeInTheDocument();

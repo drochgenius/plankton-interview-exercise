@@ -10,6 +10,7 @@ export const sampleQuiz: Quiz = {
   description: 'A tiny quiz for tests.',
   questions: [
     {
+      type: 'choice',
       id: 'q1',
       text: 'What is $2 \\times 3$?',
       choices: [
@@ -19,7 +20,29 @@ export const sampleQuiz: Quiz = {
       correctChoiceId: 'b',
     },
     {
+      type: 'choice',
       id: 'q2',
+      text: 'Pick the larger number.',
+      choices: [
+        { id: 'a', text: '9' },
+        { id: 'b', text: '4' },
+      ],
+      correctChoiceId: 'a',
+    },
+  ],
+};
+
+/** A quiz that mixes typed-answer questions with a multiple-choice question. */
+export const textQuiz: Quiz = {
+  id: 'numbers',
+  title: 'Numbers',
+  description: 'Typed answers.',
+  questions: [
+    { type: 'text', id: 't1', text: 'What is half of 1?', acceptedAnswers: ['0.5', '1/2'] },
+    { type: 'text', id: 't2', text: 'What is $7 + 8$?', acceptedAnswers: ['15'] },
+    {
+      type: 'choice',
+      id: 'c1',
       text: 'Pick the larger number.',
       choices: [
         { id: 'a', text: '9' },

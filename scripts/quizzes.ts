@@ -1,4 +1,4 @@
-import type { Choice, Question, Quiz } from 'shared-types';
+import type { Choice, ChoiceQuestion, Quiz, TextQuestion } from 'shared-types';
 
 /** Builds a question whose choices are a, b, c, d in the order given. */
 function question(
@@ -6,14 +6,23 @@ function question(
   text: string,
   choices: [string, string, string, string],
   correct: 'a' | 'b' | 'c' | 'd',
-): Question {
+): ChoiceQuestion {
   const ids = ['a', 'b', 'c', 'd'];
   return {
+    type: 'choice',
     id,
     text,
     choices: choices.map((choiceText, index): Choice => ({ id: ids[index]!, text: choiceText })),
     correctChoiceId: correct,
   };
+}
+
+/**
+ * Builds a question the learner answers by typing. Numbers are compared by value, so "0.5"
+ * also accepts ".5". List every other accepted format (fractions, words) explicitly.
+ */
+function textQuestion(id: string, text: string, acceptedAnswers: string[]): TextQuestion {
+  return { type: 'text', id, text, acceptedAnswers };
 }
 
 export const quizzes: Quiz[] = [
@@ -22,15 +31,14 @@ export const quizzes: Quiz[] = [
     title: 'Math Practice',
     description: 'Add, subtract, multiply and compare fractions.',
     questions: [
-      question('q1', 'What is $34 + 27$?', ['51', '61', '71', '59'], 'b'),
-      question('q2', 'What is $83 - 46$?', ['27', '39', '37', '47'], 'c'),
-      question('q3', 'What is $7 \\times 8$?', ['54', '56', '63', '49'], 'b'),
-      question('q4', 'What is half of $18$?', ['6', '8', '9', '36'], 'c'),
-      question(
+      textQuestion('q1', 'What is $34 + 27$?', ['61']),
+      textQuestion('q2', 'What is $83 - 46$?', ['37']),
+      textQuestion('q3', 'What is $7 \\times 8$?', ['56']),
+      textQuestion('q4', 'What is half of $18$?', ['9']),
+      textQuestion(
         'q5',
-        'Which is larger, $\\frac{1}{2}$ or $\\frac{1}{4}$?',
-        ['$\\frac{1}{4}$', '$\\frac{1}{8}$', 'They are the same size', '$\\frac{1}{2}$'],
-        'd',
+        'Which is larger, $\\frac{1}{2}$ or $\\frac{1}{4}$? Type the fraction, for example 2/3.',
+        ['1/2', '\\frac{1}{2}', '½', '0.5', 'half', 'one half'],
       ),
     ],
   },

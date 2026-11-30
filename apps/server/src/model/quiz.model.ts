@@ -1,4 +1,29 @@
-import type { Choice, PublicQuiz, Question, Quiz, QuizSummary } from 'shared-types';
+import type {
+  ChoiceQuestion,
+  PublicQuestion,
+  PublicQuiz,
+  Question,
+  Quiz,
+  QuizSummary,
+} from 'shared-types';
+
+/** Items saved before typed-answer questions existed have no `type`: they are multiple choice. */
+function withType(question: Question): Question {
+  if (question.type) return question;
+  return { ...(question as Omit<ChoiceQuestion, 'type'>), type: 'choice' };
+}
+
+function toPublicQuestion(question: Question): PublicQuestion {
+  if (question.type === 'text') {
+    return { type: 'text', id: question.id, text: question.text };
+  }
+  return {
+    type: 'choice',
+    id: question.id,
+    text: question.text,
+    choices: question.choices.map((c) => ({ id: c.id, text: c.text })),
+  };
+}
 
 export class QuizModel implements Quiz {
   id: string;
@@ -10,7 +35,7 @@ export class QuizModel implements Quiz {
     this.id = data.id;
     this.title = data.title;
     this.description = data.description;
-    this.questions = data.questions;
+    this.questions = data.questions.map(withType);
   }
 
   toSummary(): QuizSummary {
@@ -28,11 +53,7 @@ export class QuizModel implements Quiz {
       id: this.id,
       title: this.title,
       description: this.description,
-      questions: this.questions.map((q) => ({
-        id: q.id,
-        text: q.text,
-        choices: q.choices.map((c: Choice) => ({ id: c.id, text: c.text })),
-      })),
+      questions: this.questions.map(toPublicQuestion),
     };
   }
 }
