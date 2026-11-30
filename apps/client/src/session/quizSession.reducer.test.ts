@@ -1,10 +1,23 @@
-import type { Submission } from 'shared-types';
+import type { PublicQuestion, Submission } from 'shared-types';
 import { sessionReducer, type QuizSessionState } from './quizSession.reducer';
 
-const questions = [
-  { id: 'q1', text: 'One?', choices: [{ id: 'a', text: 'A' }] },
-  { id: 'q2', text: 'Two?', choices: [{ id: 'a', text: 'A' }] },
+const questions: PublicQuestion[] = [
+  { type: 'choice', id: 'q1', text: 'One?', choices: [{ id: 'a', text: 'A' }] },
+  { type: 'choice', id: 'q2', text: 'Two?', choices: [{ id: 'a', text: 'A' }] },
 ];
+
+const textQuestions: PublicQuestion[] = [
+  { type: 'text', id: 't1', text: 'One?' },
+  { type: 'text', id: 't2', text: 'Two?' },
+];
+
+const startedText = (): QuizSessionState =>
+  sessionReducer(null, {
+    type: 'start',
+    quizId: 'quiz',
+    participantName: 'Sam',
+    questions: textQuestions,
+  })!;
 
 const started = (): QuizSessionState =>
   sessionReducer(null, { type: 'start', quizId: 'quiz', participantName: 'Sam', questions })!;
@@ -67,5 +80,43 @@ describe('sessionReducer', () => {
   it('ignores actions when there is no session', () => {
     expect(sessionReducer(null, { type: 'next' })).toBeNull();
     expect(sessionReducer(null, { type: 'selectAnswer', choiceId: 'a' })).toBeNull();
+    expect(sessionReducer(null, { type: 'submitTextAnswer', text: '4' })).toBeNull();
+  });
+
+  describe('submitTextAnswer', () => {
+    it('records the trimmed answer and moves to the next question', () => {
+      const state = sessionReducer(startedText(), { type: 'submitTextAnswer', text: '  4 ' });
+      expect(state?.answers).toEqual({ t1: '4' });
+      expect(state?.currentIndex).toBe(1);
+    });
+
+    it('records the last answer and stays on the last question', () => {
+      let state: ReturnType<typeof sessionReducer> = startedText();
+      state = sessionReducer(state, { type: 'submitTextAnswer', text: '4' });
+      state = sessionReducer(state, { type: 'submitTextAnswer', text: '.5' });
+      expect(state?.answers).toEqual({ t1: '4', t2: '.5' });
+      expect(state?.currentIndex).toBe(1);
+    });
+
+    it('does not let a submitted answer be changed', () => {
+      let state: ReturnType<typeof sessionReducer> = startedText();
+      state = sessionReducer(state, { type: 'next' });
+      state = sessionReducer(state, { type: 'submitTextAnswer', text: '0.5' });
+      const again = sessionReducer(state, { type: 'submitTextAnswer', text: '7' });
+      expect(again).toBe(state);
+      expect(again?.answers).toEqual({ t2: '0.5' });
+    });
+
+    it('ignores an empty or whitespace-only answer', () => {
+      const state = startedText();
+      expect(sessionReducer(state, { type: 'submitTextAnswer', text: '   ' })).toBe(state);
+    });
+
+    it('is ignored on a multiple-choice question, and selectAnswer is ignored on a text question', () => {
+      const choice = started();
+      expect(sessionReducer(choice, { type: 'submitTextAnswer', text: '4' })).toBe(choice);
+      const text = startedText();
+      expect(sessionReducer(text, { type: 'selectAnswer', choiceId: 'a' })).toBe(text);
+    });
   });
 });

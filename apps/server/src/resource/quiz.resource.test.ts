@@ -17,7 +17,10 @@ const publicQuiz: PublicQuiz = {
   id: 'sample',
   title: 'Sample',
   description: 'Desc',
-  questions: [{ id: 'q1', text: 'Q?', choices: [{ id: 'a', text: 'A' }] }],
+  questions: [
+    { type: 'choice', id: 'q1', text: 'Q?', choices: [{ id: 'a', text: 'A' }] },
+    { type: 'text', id: 'q2', text: 'What is $1 + 1$?' },
+  ],
 };
 const submission: Submission = {
   id: 'abc',
@@ -29,6 +32,8 @@ const submission: Submission = {
   submittedAt: '2026-01-01T00:00:00.000Z',
 };
 
+let lastSubmitBody: unknown;
+
 const fakeService: QuizServiceApi = {
   async listQuizzes() {
     return [summary];
@@ -39,6 +44,7 @@ const fakeService: QuizServiceApi = {
     return publicQuiz;
   },
   async submit(id, body) {
+    lastSubmitBody = body;
     if (id !== 'sample') throw new NotFoundError('missing');
     if ((body as { participantName?: string })?.participantName === '') {
       throw new ValidationError('participantName must be a non-empty string.');
@@ -79,6 +85,19 @@ describe('quiz resource', () => {
     const text = await res.text();
     assert.deepEqual(JSON.parse(text), publicQuiz);
     assert.ok(!text.includes('correctChoiceId'));
+    assert.ok(!text.includes('acceptedAnswers'));
+  });
+
+  it('POST submissions accepts typed text answers', async () => {
+    const res = await post(
+      '/api/quizzes/sample/submissions',
+      '{"participantName":"Sam","answers":[{"questionId":"q2","text":" 2 "}]}',
+    );
+    assert.equal(res.status, 201);
+    assert.deepEqual(lastSubmitBody, {
+      participantName: 'Sam',
+      answers: [{ questionId: 'q2', text: ' 2 ' }],
+    });
   });
 
   it('GET /api/quizzes/:id returns 404 for an unknown quiz', async () => {

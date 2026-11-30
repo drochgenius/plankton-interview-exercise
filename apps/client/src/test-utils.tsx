@@ -27,6 +27,7 @@ export const quiz: PublicQuiz = {
   description: 'Numbers and fractions.',
   questions: [
     {
+      type: 'choice',
       id: 'q1',
       text: 'What is 2 plus 2?',
       choices: [
@@ -35,6 +36,7 @@ export const quiz: PublicQuiz = {
       ],
     },
     {
+      type: 'choice',
       id: 'q2',
       text: 'Which is larger?',
       choices: [
@@ -42,6 +44,17 @@ export const quiz: PublicQuiz = {
         { id: 'b', text: '4' },
       ],
     },
+  ],
+};
+
+/** A quiz whose questions are answered by typing. */
+export const textQuiz: PublicQuiz = {
+  id: 'number-practice',
+  title: 'Number Practice',
+  description: 'Type your answers.',
+  questions: [
+    { type: 'text', id: 't1', text: 'What is 2 plus 2?' },
+    { type: 'text', id: 't2', text: 'What is half of 1?' },
   ],
 };
 

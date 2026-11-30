@@ -1,12 +1,22 @@
 import { randomUUID } from 'node:crypto';
-import type { Answer, PublicQuiz, QuizSummary, Submission } from 'shared-types';
+import type {
+  Answer,
+  ChoiceAnswer,
+  ChoiceQuestion,
+  PublicQuiz,
+  QuizSummary,
+  Submission,
+  TextAnswer,
+} from 'shared-types';
 import type { QuizDao } from '../dao/quiz.dao.ts';
 import type { SubmissionDao } from '../dao/submission.dao.ts';
 import type { QuizModel } from '../model/quiz.model.ts';
 import { SubmissionModel } from '../model/submission.model.ts';
+import { isTextAnswerCorrect } from './answer-matcher.ts';
 import { NotFoundError, ValidationError } from './errors.ts';
 
 export const MAX_NAME_LENGTH = 50;
+export const MAX_TEXT_ANSWER_LENGTH = 50;
 
 export class QuizService {
   quizDao: QuizDao;
@@ -70,31 +80,67 @@ export class QuizService {
     const seen = new Set<string>();
     const validated: Answer[] = [];
     for (const item of answers) {
-      const { questionId, choiceId } = (item ?? {}) as Record<string, unknown>;
-      if (typeof questionId !== 'string' || typeof choiceId !== 'string') {
-        throw new ValidationError('Each answer needs a questionId and a choiceId.');
+      const { questionId, choiceId, text } = (item ?? {}) as Record<string, unknown>;
+      if (typeof questionId !== 'string') {
+        throw new ValidationError('Each answer needs a questionId.');
       }
       const question = quiz.questions.find((q) => q.id === questionId);
       if (!question) {
         throw new ValidationError(`Unknown questionId "${questionId}".`);
       }
-      if (!question.choices.some((c) => c.id === choiceId)) {
-        throw new ValidationError(`Unknown choiceId "${choiceId}" for question "${questionId}".`);
-      }
       if (seen.has(questionId)) {
         throw new ValidationError(`Question "${questionId}" is answered more than once.`);
       }
       seen.add(questionId);
-      validated.push({ questionId, choiceId });
+      validated.push(
+        question.type === 'text'
+          ? this.validateTextAnswer(questionId, choiceId, text)
+          : this.validateChoiceAnswer(question, choiceId, text),
+      );
     }
     return { participantName: participantName.trim(), answers: validated };
+  }
+
+  private validateTextAnswer(questionId: string, choiceId: unknown, text: unknown): TextAnswer {
+    if (choiceId !== undefined) {
+      throw new ValidationError(
+        `Question "${questionId}" needs a typed text answer, not a choiceId.`,
+      );
+    }
+    if (typeof text !== 'string' || text.trim() === '') {
+      throw new ValidationError(`Question "${questionId}" needs a non-empty text answer.`);
+    }
+    if (text.trim().length > MAX_TEXT_ANSWER_LENGTH) {
+      throw new ValidationError(
+        `The answer to question "${questionId}" must be at most ${MAX_TEXT_ANSWER_LENGTH} characters.`,
+      );
+    }
+    return { questionId, text: text.trim() };
+  }
+
+  private validateChoiceAnswer(
+    question: ChoiceQuestion,
+    choiceId: unknown,
+    text: unknown,
+  ): ChoiceAnswer {
+    if (typeof choiceId !== 'string' || text !== undefined) {
+      throw new ValidationError(`Question "${question.id}" needs a choiceId answer.`);
+    }
+    if (!question.choices.some((c) => c.id === choiceId)) {
+      throw new ValidationError(`Unknown choiceId "${choiceId}" for question "${question.id}".`);
+    }
+    return { questionId: question.id, choiceId };
   }
 
   /** Unanswered questions count as wrong. */
   private score(quiz: QuizModel, answers: Answer[]): number {
     return answers.filter((answer) => {
       const question = quiz.questions.find((q) => q.id === answer.questionId);
-      return question?.correctChoiceId === answer.choiceId;
+      if (!question) return false;
+      if (question.type === 'text') {
+        return 'text' in answer && isTextAnswerCorrect(answer.text, question.acceptedAnswers);
+      }
+      return 'choiceId' in answer && question.correctChoiceId === answer.choiceId;
     }).length;
   }
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import type { Answer } from 'shared-types';
 import { ApiError, submitAnswers } from '../api';
 import { Button } from '../components/Button';
 import { ChoiceCard } from '../components/ChoiceCard';
@@ -7,6 +8,7 @@ import choiceStyles from '../components/ChoiceCard.module.scss';
 import { Actions, Card, ErrorBox, Layout } from '../components/Layout';
 import { MathText } from '../components/MathText';
 import { QuizProgress } from '../components/QuizProgress';
+import { TextAnswerForm } from '../components/TextAnswerForm';
 import { useQuizSession } from '../session/QuizSessionContext';
 
 export function QuestionPage() {
@@ -32,14 +34,20 @@ export function QuestionPage() {
   const selected = session.answers[question.id];
   const isLast = index === total - 1;
 
-  async function finish() {
+  /** `answersById` is passed in because a typed answer is not in `session` until the next render. */
+  async function finish(answersById: Record<string, string>) {
     if (!session) return;
     setSubmitting(true);
     setErrorDetail(null);
     try {
-      const answers = session.questions.flatMap((q) => {
-        const choiceId = session.answers[q.id];
-        return choiceId ? [{ questionId: q.id, choiceId }] : [];
+      const answers = session.questions.flatMap((q): Answer[] => {
+        const value = answersById[q.id];
+        if (!value) return [];
+        return [
+          q.type === 'text'
+            ? { questionId: q.id, text: value }
+            : { questionId: q.id, choiceId: value },
+        ];
       });
       const submission = await submitAnswers(id, session.participantName, answers);
       dispatch({ type: 'finish', submission });
@@ -51,8 +59,45 @@ export function QuestionPage() {
   }
 
   const failed = errorDetail !== null;
+  const errorBox = failed && (
+    <ErrorBox
+      message="Oops! We could not save your score. Please try again."
+      detail={errorDetail}
+    />
+  );
+
+  if (question.type === 'text') {
+    const submitText = (text: string) => {
+      // Already submitted: the only way here is "Try again" after a failed save.
+      if (selected !== undefined) {
+        void finish(session.answers);
+        return;
+      }
+      dispatch({ type: 'submitTextAnswer', text });
+      if (isLast) void finish({ ...session.answers, [question.id]: text.trim() });
+    };
+
+    return (
+      <Layout>
+        <QuizProgress total={total} completed={index} current={index} />
+        <Card>
+          <TextAnswerForm
+            key={question.id}
+            question={question}
+            submittedAnswer={selected}
+            busy={submitting}
+            buttonLabel={failed ? 'Try again' : 'Submit'}
+            onSubmit={submitText}
+          >
+            {errorBox}
+          </TextAnswerForm>
+        </Card>
+      </Layout>
+    );
+  }
+
   const label = failed ? 'Try again' : isLast ? 'Finish' : 'Next';
-  const onClick = isLast ? finish : () => dispatch({ type: 'next' });
+  const onClick = isLast ? () => finish(session.answers) : () => dispatch({ type: 'next' });
 
   return (
     <Layout>
@@ -72,12 +117,7 @@ export function QuestionPage() {
             />
           ))}
         </fieldset>
-        {failed && (
-          <ErrorBox
-            message="Oops! We could not save your score. Please try again."
-            detail={errorDetail}
-          />
-        )}
+        {errorBox}
         <Actions hint={selected ? undefined : 'Pick an answer to go on.'}>
           <Button disabled={!selected || submitting} onClick={onClick}>
             {label}

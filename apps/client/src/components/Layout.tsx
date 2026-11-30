@@ -18,11 +18,24 @@ export function Card({ children }: { children: ReactNode }) {
 }
 
 /** The main button goes here, with an optional hint that says why it is off. */
-export function Actions({ children, hint }: { children: ReactNode; hint?: string }) {
+export function Actions({
+  children,
+  hint,
+  hintId,
+}: {
+  children: ReactNode;
+  hint?: string;
+  /** Lets a field point at the hint with aria-describedby. */
+  hintId?: string;
+}) {
   return (
     <div className={styles.actions}>
       {children}
-      {hint && <p className={styles.hint}>{hint}</p>}
+      {hint && (
+        <p id={hintId} className={styles.hint}>
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
