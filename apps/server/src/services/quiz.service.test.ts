@@ -138,6 +138,31 @@ describe('QuizService', () => {
       );
     });
 
+    it('accepts text answers such as 2a when text format is allowed', async () => {
+      const inputQuiz: Quiz = {
+        id: 'algebra-practice',
+        title: 'Algebra Practice',
+        description: 'Input quiz.',
+        questionType: 'input',
+        questions: [
+          {
+            id: 'q1',
+            text: 'Enter the expression.',
+            correctAnswer: '2a',
+            acceptedFormats: ['text'],
+          },
+        ],
+      };
+      service = new QuizService(new InMemoryQuizDao([inputQuiz]), submissionDao);
+
+      const result = await service.submit('algebra-practice', {
+        participantName: 'Sam',
+        answers: [{ questionId: 'q1', answer: '2a' }],
+      });
+
+      assert.equal(result.score, 1);
+    });
+
     it('counts unanswered questions as wrong', async () => {
       const result = await service.submit('sample', {
         participantName: 'Sam',

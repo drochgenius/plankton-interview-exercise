@@ -26,6 +26,8 @@ function numericValue(value: string): number | undefined {
 function matchesFormat(value: string, format: AcceptedFormat): boolean {
   const input = value.trim();
   switch (format) {
+    case 'text':
+      return input.length > 0;
     case 'integer':
       return /^[+-]?\d+$/.test(input);
     case 'decimal':

@@ -14,6 +14,8 @@ import styles from './Pages.module.scss';
 function matchesFormat(value: string, format: AcceptedFormat): boolean {
   const input = value.trim();
   switch (format) {
+    case 'text':
+      return input.length > 0;
     case 'integer':
       return /^[+-]?\d+$/.test(input);
     case 'decimal':
@@ -24,13 +26,14 @@ function matchesFormat(value: string, format: AcceptedFormat): boolean {
 }
 
 function filterInput(value: string, formats: AcceptedFormat[]): string {
-  if (formats.length === 0) return value;
+  if (formats.length === 0 || formats.includes('text')) return value;
   const allowed = `0-9+\\-${formats.includes('decimal') ? '.' : ''}${formats.includes('fraction') ? '/' : ''}`;
   return value.replace(new RegExp(`[^${allowed}]`, 'g'), '');
 }
 
 function formatExamples(formats: AcceptedFormat[]): string {
   const examples: Record<AcceptedFormat, string> = {
+    text: '2a',
     integer: '12',
     decimal: '0.75 or .75',
     fraction: '1/2',
@@ -90,7 +93,7 @@ export function QuestionPage() {
 
   const failed = errorDetail !== null;
   const acceptedFormats = question.acceptedFormats ?? [];
-  const inputType = acceptedFormats.includes('fraction') ? 'text' : 'number';
+  const inputType = acceptedFormats.includes('fraction') || acceptedFormats.includes('text') ? 'text' : 'number';
   const integerOnly = acceptedFormats.length > 0 && acceptedFormats.every((format) => format === 'integer');
   const hasValue = selected !== undefined && selected.trim() !== '';
   const validFormat =

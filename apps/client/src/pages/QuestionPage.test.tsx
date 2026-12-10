@@ -140,6 +140,23 @@ describe('QuestionPage', () => {
     expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled();
   });
 
+  it('accepts alphanumeric answers when text format is allowed', async () => {
+    const textQuiz: PublicQuiz = {
+      ...inputQuiz,
+      questions: [{ id: 'q1', text: 'Enter an algebraic answer.', acceptedFormats: ['text'] }],
+    };
+    mockFetch({ 'GET /api/quizzes/math-practice': () => json(textQuiz) });
+    const user = renderApp('/quizzes/math-practice');
+    await user.type(await screen.findByLabelText('Your name'), 'Sam');
+    await user.click(screen.getByRole('button', { name: 'Start quiz' }));
+    const input = await screen.findByLabelText('Your answer');
+    expect(input).toHaveAttribute('type', 'text');
+    await user.type(input, '2a');
+
+    expect(input).toHaveValue('2a');
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled();
+  });
+
   it('shows Finish on the last question and Next before it', async () => {
     const { user } = await startQuiz();
     await user.click(screen.getAllByRole('radio')[0]!);

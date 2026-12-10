@@ -3,7 +3,7 @@ export interface Choice {
   text: string;
 }
 
-export type AcceptedFormat = 'integer' | 'decimal' | 'fraction';
+export type AcceptedFormat = 'integer' | 'decimal' | 'fraction' | 'text';
 
 export interface Question {
   id: string;
