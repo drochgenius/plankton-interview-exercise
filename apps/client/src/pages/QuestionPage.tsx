@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import type { Answer } from 'shared-types';
 import { ApiError, submitAnswers } from '../api';
@@ -17,6 +17,12 @@ export function QuestionPage() {
   const { session, dispatch } = useQuizSession();
   const [submitting, setSubmitting] = useState(false);
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
+  const answerInputRef = useRef<HTMLInputElement>(null);
+  const currentQuestion = session?.questions[session.currentIndex];
+
+  useEffect(() => {
+    if (currentQuestion && !currentQuestion.choices) answerInputRef.current?.focus();
+  }, [currentQuestion?.id, currentQuestion?.choices]);
 
   if (!session || session.quizId !== id) {
     return <Navigate to={`/quizzes/${id}`} replace />;
@@ -41,10 +47,10 @@ export function QuestionPage() {
     try {
       const answers: Answer[] = session.questions.flatMap((q): Answer[] => {
         const value = session.answers[q.id];
-        if (!value) return [];
+        if (!value?.trim()) return [];
         return q.choices
           ? [{ questionId: q.id, choiceId: value }]
-          : [{ questionId: q.id, answer: value }];
+          : [{ questionId: q.id, answer: value.trim() }];
       });
       const submission = await submitAnswers(id, session.participantName, answers);
       dispatch({ type: 'finish', submission });
@@ -56,6 +62,7 @@ export function QuestionPage() {
   }
 
   const failed = errorDetail !== null;
+  const hasAnswer = selected?.trim() !== '' && selected !== undefined;
   const label = failed
     ? 'Try again'
     : isLast
@@ -86,6 +93,7 @@ export function QuestionPage() {
             <input
               id={`answer-${question.id}`}
               aria-label="Your answer"
+              ref={answerInputRef}
               className={styles.nameInput}
               type="text"
               autoComplete="off"
@@ -94,6 +102,12 @@ export function QuestionPage() {
               placeholder="Type your answer"
               value={selected ?? ''}
               onChange={(event) => dispatch({ type: 'selectAnswer', value: event.target.value })}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && hasAnswer && !submitting) {
+                  event.preventDefault();
+                  onClick();
+                }
+              }}
             />
           )}
         </fieldset>
@@ -103,8 +117,8 @@ export function QuestionPage() {
             detail={errorDetail}
           />
         )}
-        <Actions hint={selected ? undefined : 'Pick an answer to go on.'}>
-          <Button disabled={!selected || submitting} onClick={onClick}>
+        <Actions hint={hasAnswer ? undefined : 'Pick an answer to go on.'}>
+          <Button disabled={!hasAnswer || submitting} onClick={onClick}>
             {label}
           </Button>
         </Actions>

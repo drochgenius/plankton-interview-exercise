@@ -96,7 +96,7 @@ export class QuizService {
       seen.add(questionId);
       validated.push(
         quiz.questionType === 'input'
-          ? { questionId, answer: answer as string }
+          ? { questionId, answer: (answer as string).trim() }
           : { questionId, choiceId: choiceId as string },
       );
     }

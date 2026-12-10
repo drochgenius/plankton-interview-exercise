@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
+import type { Quiz } from 'shared-types';
 import { InMemoryQuizDao, InMemorySubmissionDao } from '../test-helpers.ts';
 import { NotFoundError, ValidationError } from './errors.ts';
 import { QuizService } from './quiz.service.ts';
@@ -61,6 +62,26 @@ describe('QuizService', () => {
         ],
       });
       assert.equal(result.score, 0);
+    });
+
+    it('trims entered answers before saving and scores them against correctAnswer', async () => {
+      const inputQuiz: Quiz = {
+        id: 'math-practice',
+        title: 'Math Practice',
+        description: 'Input quiz.',
+        questionType: 'input',
+        questions: [{ id: 'q1', text: '2 + 2?', correctAnswer: '4' }],
+      };
+      service = new QuizService(new InMemoryQuizDao([inputQuiz]), submissionDao);
+
+      const result = await service.submit('math-practice', {
+        participantName: 'Sam',
+        answers: [{ questionId: 'q1', answer: ' 4  ' }],
+      });
+
+      assert.equal(result.score, 1);
+      assert.deepEqual(result.answers, [{ questionId: 'q1', answer: '4' }]);
+      assert.deepEqual(submissionDao.saved[0]?.answers, [{ questionId: 'q1', answer: '4' }]);
     });
 
     it('counts unanswered questions as wrong', async () => {

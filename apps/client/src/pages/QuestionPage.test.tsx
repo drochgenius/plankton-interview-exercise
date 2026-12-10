@@ -1,9 +1,18 @@
 import { screen, within } from '@testing-library/react';
+import type { PublicQuiz } from 'shared-types';
 import { json, mockFetch, quiz, renderApp } from '../test-utils';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const quizRoute = { 'GET /api/quizzes/math-practice': () => json(quiz) };
+const inputQuiz: PublicQuiz = {
+  ...quiz,
+  questionType: 'input',
+  questions: [
+    { id: 'q1', text: 'What is 2 plus 2?' },
+    { id: 'q2', text: 'What is 3 plus 3?' },
+  ],
+};
 
 async function startQuiz(routes: Record<string, () => Response | Promise<Response>> = {}) {
   const fetchMock = mockFetch({ ...quizRoute, ...routes });
@@ -42,6 +51,59 @@ describe('QuestionPage', () => {
     await user.click(second!);
     expect(first).not.toBeChecked();
     expect(second).toBeChecked();
+  });
+
+  it('advances on Enter and focuses the next input question', async () => {
+    mockFetch({
+      'GET /api/quizzes/math-practice': () => json(inputQuiz),
+    });
+    const user = renderApp('/quizzes/math-practice');
+    await user.type(await screen.findByLabelText('Your name'), 'Sam');
+    await user.click(screen.getByRole('button', { name: 'Start quiz' }));
+
+    const firstInput = await screen.findByRole('textbox', { name: 'Your answer' });
+    expect(firstInput).toHaveFocus();
+    await user.type(firstInput, '4{Enter}');
+
+    expect(await screen.findByText(/Question 2 of 2/)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Your answer' })).toHaveFocus();
+  });
+
+  it('trims input answers before submitting and does not allow whitespace-only answers', async () => {
+    const submission = {
+      id: 's1',
+      quizId: 'math-practice',
+      participantName: 'Sam',
+      answers: [],
+      score: 2,
+      total: 2,
+      submittedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const fetchMock = mockFetch({
+      'GET /api/quizzes/math-practice': () => json(inputQuiz),
+      'POST /api/quizzes/math-practice/submissions': () => json(submission, 201),
+    });
+    const user = renderApp('/quizzes/math-practice');
+    await user.type(await screen.findByLabelText('Your name'), 'Sam');
+    await user.click(screen.getByRole('button', { name: 'Start quiz' }));
+
+    const firstInput = await screen.findByRole('textbox', { name: 'Your answer' });
+    await user.type(firstInput, '   ');
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    await user.clear(firstInput);
+    await user.type(firstInput, ' 4 ');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    const secondInput = await screen.findByRole('textbox', { name: 'Your answer' });
+    await user.type(secondInput, ' 6 ');
+    await user.click(screen.getByRole('button', { name: 'Finish' }));
+
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!;
+    const body = JSON.parse(post[1]!.body as string);
+    expect(body.answers).toEqual([
+      { questionId: 'q1', answer: '4' },
+      { questionId: 'q2', answer: '6' },
+    ]);
   });
 
   it('shows Finish on the last question and Next before it', async () => {
