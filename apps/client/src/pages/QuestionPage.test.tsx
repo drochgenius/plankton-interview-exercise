@@ -61,12 +61,12 @@ describe('QuestionPage', () => {
     await user.type(await screen.findByLabelText('Your name'), 'Sam');
     await user.click(screen.getByRole('button', { name: 'Start quiz' }));
 
-    const firstInput = await screen.findByRole('textbox', { name: 'Your answer' });
+    const firstInput = await screen.findByLabelText('Your answer');
     expect(firstInput).toHaveFocus();
     await user.type(firstInput, '4{Enter}');
 
     expect(await screen.findByText(/Question 2 of 2/)).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Your answer' })).toHaveFocus();
+    expect(screen.getByLabelText('Your answer')).toHaveFocus();
   });
 
   it('trims input answers before submitting and does not allow whitespace-only answers', async () => {
@@ -87,14 +87,14 @@ describe('QuestionPage', () => {
     await user.type(await screen.findByLabelText('Your name'), 'Sam');
     await user.click(screen.getByRole('button', { name: 'Start quiz' }));
 
-    const firstInput = await screen.findByRole('textbox', { name: 'Your answer' });
+    const firstInput = await screen.findByLabelText('Your answer');
     await user.type(firstInput, '   ');
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
     await user.clear(firstInput);
     await user.type(firstInput, ' 4 ');
     await user.click(screen.getByRole('button', { name: 'Submit' }));
 
-    const secondInput = await screen.findByRole('textbox', { name: 'Your answer' });
+    const secondInput = await screen.findByLabelText('Your answer');
     await user.type(secondInput, ' 6 ');
     await user.click(screen.getByRole('button', { name: 'Finish' }));
 
@@ -106,7 +106,7 @@ describe('QuestionPage', () => {
     ]);
   });
 
-  it('shows a numeric validation message for invalid input', async () => {
+  it('filters non-numeric characters when integer format is expected', async () => {
     mockFetch({
       'GET /api/quizzes/math-practice': () => json(inputQuiz),
     });
@@ -114,17 +114,15 @@ describe('QuestionPage', () => {
     await user.type(await screen.findByLabelText('Your name'), 'Sam');
     await user.click(screen.getByRole('button', { name: 'Start quiz' }));
 
-    const input = await screen.findByRole('textbox', { name: 'Your answer' });
+    const input = await screen.findByLabelText('Your answer');
     await user.type(input, 'not a number');
 
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Use integer (for example, 12).',
-    );
-    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect((input as HTMLInputElement).value).toBe('');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
   });
 
-  it('shows both decimal examples when decimal format is expected', async () => {
+  it('accepts decimal notation and filters non-numeric characters', async () => {
     const decimalQuiz: PublicQuiz = {
       ...inputQuiz,
       questions: [{ id: 'q1', text: 'Enter a decimal.', acceptedFormats: ['decimal'] }],
@@ -135,11 +133,11 @@ describe('QuestionPage', () => {
     const user = renderApp('/quizzes/math-practice');
     await user.type(await screen.findByLabelText('Your name'), 'Sam');
     await user.click(screen.getByRole('button', { name: 'Start quiz' }));
-    await user.type(await screen.findByRole('textbox', { name: 'Your answer' }), 'abc');
+    const input = await screen.findByLabelText('Your answer');
+    await user.type(input, '.5abc');
 
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Use decimal (for example, 0.5 or .5).',
-    );
+    expect(Number((input as HTMLInputElement).value)).toBe(0.5);
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled();
   });
 
   it('shows Finish on the last question and Next before it', async () => {

@@ -23,10 +23,16 @@ function matchesFormat(value: string, format: AcceptedFormat): boolean {
   }
 }
 
+function filterInput(value: string, formats: AcceptedFormat[]): string {
+  if (formats.length === 0) return value;
+  const allowed = `0-9+\\-${formats.includes('decimal') ? '.' : ''}${formats.includes('fraction') ? '/' : ''}`;
+  return value.replace(new RegExp(`[^${allowed}]`, 'g'), '');
+}
+
 function formatExamples(formats: AcceptedFormat[]): string {
   const examples: Record<AcceptedFormat, string> = {
     integer: '12',
-    decimal: '0.5 or .5',
+    decimal: '0.75 or .75',
     fraction: '1/2',
   };
   return formats.map((format) => `${format} (for example, ${examples[format]})`).join(' or ');
@@ -84,6 +90,8 @@ export function QuestionPage() {
 
   const failed = errorDetail !== null;
   const acceptedFormats = question.acceptedFormats ?? [];
+  const inputType = acceptedFormats.includes('fraction') ? 'text' : 'number';
+  const integerOnly = acceptedFormats.length > 0 && acceptedFormats.every((format) => format === 'integer');
   const hasValue = selected !== undefined && selected.trim() !== '';
   const validFormat =
     acceptedFormats.length === 0 ||
@@ -126,13 +134,19 @@ export function QuestionPage() {
               aria-invalid={hasValue && !validFormat}
               ref={answerInputRef}
               className={styles.nameInput}
-              type="text"
+              type={inputType}
+              step={inputType === 'number' ? (integerOnly ? 1 : 'any') : undefined}
               autoComplete="off"
               autoCapitalize="off"
-              inputMode={acceptedFormats.includes('fraction') ? 'text' : 'decimal'}
+              inputMode={inputType === 'text' ? 'text' : 'decimal'}
               placeholder="Type your answer"
               value={selected ?? ''}
-              onChange={(event) => dispatch({ type: 'selectAnswer', value: event.target.value })}
+              onChange={(event) =>
+                dispatch({
+                  type: 'selectAnswer',
+                  value: filterInput(event.target.value, acceptedFormats),
+                })
+              }
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && hasAnswer && !submitting) {
                   event.preventDefault();
