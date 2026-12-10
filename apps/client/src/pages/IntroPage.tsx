@@ -33,6 +33,7 @@ export function IntroPage() {
     dispatch({
       type: 'start',
       quizId: id,
+      questionType: query.data.questionType,
       participantName: name.trim(),
       questions: shuffle(query.data.questions),
     });

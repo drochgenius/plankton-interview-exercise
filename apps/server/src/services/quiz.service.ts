@@ -70,22 +70,35 @@ export class QuizService {
     const seen = new Set<string>();
     const validated: Answer[] = [];
     for (const item of answers) {
-      const { questionId, choiceId } = (item ?? {}) as Record<string, unknown>;
-      if (typeof questionId !== 'string' || typeof choiceId !== 'string') {
-        throw new ValidationError('Each answer needs a questionId and a choiceId.');
+      const { questionId, choiceId, answer } = (item ?? {}) as Record<string, unknown>;
+      if (typeof questionId !== 'string') {
+        throw new ValidationError('Each answer needs a questionId.');
       }
       const question = quiz.questions.find((q) => q.id === questionId);
       if (!question) {
         throw new ValidationError(`Unknown questionId "${questionId}".`);
       }
-      if (!question.choices.some((c) => c.id === choiceId)) {
-        throw new ValidationError(`Unknown choiceId "${choiceId}" for question "${questionId}".`);
+      if (quiz.questionType === 'input') {
+        if (typeof answer !== 'string' || question.correctAnswer === undefined) {
+          throw new ValidationError(`Question "${questionId}" needs a text answer.`);
+        }
+      } else {
+        if (typeof choiceId !== 'string') {
+          throw new ValidationError(`Question "${questionId}" needs a choiceId.`);
+        }
+        if (!question.choices?.some((c) => c.id === choiceId)) {
+          throw new ValidationError(`Unknown choiceId "${choiceId}" for question "${questionId}".`);
+        }
       }
       if (seen.has(questionId)) {
         throw new ValidationError(`Question "${questionId}" is answered more than once.`);
       }
       seen.add(questionId);
-      validated.push({ questionId, choiceId });
+      validated.push(
+        quiz.questionType === 'input'
+          ? { questionId, answer: answer as string }
+          : { questionId, choiceId: choiceId as string },
+      );
     }
     return { participantName: participantName.trim(), answers: validated };
   }
@@ -94,6 +107,9 @@ export class QuizService {
   private score(quiz: QuizModel, answers: Answer[]): number {
     return answers.filter((answer) => {
       const question = quiz.questions.find((q) => q.id === answer.questionId);
+      if (quiz.questionType === 'input') {
+        return question?.correctAnswer?.trim().toLowerCase() === answer.answer?.trim().toLowerCase();
+      }
       return question?.correctChoiceId === answer.choiceId;
     }).length;
   }

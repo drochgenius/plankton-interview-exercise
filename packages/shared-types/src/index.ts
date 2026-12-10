@@ -6,20 +6,23 @@ export interface Choice {
 export interface Question {
   id: string;
   text: string;
-  choices: Choice[];
-  correctChoiceId: string;
+  choices?: Choice[];
+  correctChoiceId?: string;
+  correctAnswer?: string;
 }
 
 export interface Quiz {
   id: string;
   title: string;
   description: string;
+  questionType?: 'input';
   questions: Question[];
 }
 
 export interface Answer {
   questionId: string;
-  choiceId: string;
+  choiceId?: string;
+  answer?: string;
 }
 
 export interface Submission {
@@ -41,7 +44,7 @@ export interface QuizSummary {
 }
 
 /** A question as sent to the client: the correct answer is left out. */
-export type PublicQuestion = Omit<Question, 'correctChoiceId'>;
+export type PublicQuestion = Omit<Question, 'correctChoiceId' | 'correctAnswer'>;
 
 /** A quiz as sent to the client. */
 export type PublicQuiz = Omit<Quiz, 'questions'> & { questions: PublicQuestion[] };

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import type { Answer } from 'shared-types';
 import { ApiError, submitAnswers } from '../api';
 import { Button } from '../components/Button';
 import { ChoiceCard } from '../components/ChoiceCard';
@@ -8,6 +9,7 @@ import { Actions, Card, ErrorBox, Layout } from '../components/Layout';
 import { MathText } from '../components/MathText';
 import { QuizProgress } from '../components/QuizProgress';
 import { useQuizSession } from '../session/QuizSessionContext';
+import styles from './Pages.module.scss';
 
 export function QuestionPage() {
   const { id = '' } = useParams();
@@ -37,9 +39,12 @@ export function QuestionPage() {
     setSubmitting(true);
     setErrorDetail(null);
     try {
-      const answers = session.questions.flatMap((q) => {
-        const choiceId = session.answers[q.id];
-        return choiceId ? [{ questionId: q.id, choiceId }] : [];
+      const answers: Answer[] = session.questions.flatMap((q): Answer[] => {
+        const value = session.answers[q.id];
+        if (!value) return [];
+        return q.choices
+          ? [{ questionId: q.id, choiceId: value }]
+          : [{ questionId: q.id, answer: value }];
       });
       const submission = await submitAnswers(id, session.participantName, answers);
       dispatch({ type: 'finish', submission });
@@ -51,7 +56,13 @@ export function QuestionPage() {
   }
 
   const failed = errorDetail !== null;
-  const label = failed ? 'Try again' : isLast ? 'Finish' : 'Next';
+  const label = failed
+    ? 'Try again'
+    : isLast
+      ? 'Finish'
+      : session.questionType === 'input'
+        ? 'Submit'
+        : 'Next';
   const onClick = isLast ? finish : () => dispatch({ type: 'next' });
 
   return (
@@ -62,15 +73,29 @@ export function QuestionPage() {
           <legend className={choiceStyles.question}>
             <MathText text={question.text} />
           </legend>
-          {question.choices.map((choice) => (
+          {question.choices?.map((choice) => (
             <ChoiceCard
               key={choice.id}
               name={question.id}
               choice={choice}
               selected={selected === choice.id}
-              onSelect={(choiceId) => dispatch({ type: 'selectAnswer', choiceId })}
+              onSelect={(value) => dispatch({ type: 'selectAnswer', value })}
             />
           ))}
+          {!question.choices && (
+            <input
+              id={`answer-${question.id}`}
+              aria-label="Your answer"
+              className={styles.nameInput}
+              type="text"
+              autoComplete="off"
+              autoCapitalize="off"
+              inputMode="text"
+              placeholder="Type your answer"
+              value={selected ?? ''}
+              onChange={(event) => dispatch({ type: 'selectAnswer', value: event.target.value })}
+            />
+          )}
         </fieldset>
         {failed && (
           <ErrorBox

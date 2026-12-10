@@ -21,17 +21,13 @@ export const quizzes: Quiz[] = [
     id: 'math-practice',
     title: 'Math Practice',
     description: 'Add, subtract, multiply and compare fractions.',
+    questionType: 'input',
     questions: [
-      question('q1', 'What is $34 + 27$?', ['51', '61', '71', '59'], 'b'),
-      question('q2', 'What is $83 - 46$?', ['27', '39', '37', '47'], 'c'),
-      question('q3', 'What is $7 \\times 8$?', ['54', '56', '63', '49'], 'b'),
-      question('q4', 'What is half of $18$?', ['6', '8', '9', '36'], 'c'),
-      question(
-        'q5',
-        'Which is larger, $\\frac{1}{2}$ or $\\frac{1}{4}$?',
-        ['$\\frac{1}{4}$', '$\\frac{1}{8}$', 'They are the same size', '$\\frac{1}{2}$'],
-        'd',
-      ),
+      { id: 'q1', text: 'What is $34 + 27$?', correctAnswer: '61' },
+      { id: 'q2', text: 'What is $83 - 46$?', correctAnswer: '37' },
+      { id: 'q3', text: 'What is $7 \\times 8$?', correctAnswer: '56' },
+      { id: 'q4', text: 'What is half of $18$?', correctAnswer: '9' },
+      { id: 'q5', text: 'Which is larger, $\\frac{1}{2}$ or $\\frac{1}{4}$?', correctAnswer: '1/2' },
     ],
   },
   {
