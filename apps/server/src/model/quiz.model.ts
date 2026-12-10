@@ -34,6 +34,7 @@ export class QuizModel implements Quiz {
       questions: this.questions.map((q) => ({
         id: q.id,
         text: q.text,
+        ...(q.acceptedFormats ? { acceptedFormats: q.acceptedFormats } : {}),
         ...(q.choices ? { choices: q.choices.map((c: Choice) => ({ id: c.id, text: c.text })) } : {}),
       })),
     };

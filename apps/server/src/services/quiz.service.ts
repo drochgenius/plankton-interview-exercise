@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Answer, PublicQuiz, QuizSummary, Submission } from 'shared-types';
+import type { AcceptedFormat, Answer, PublicQuiz, QuizSummary, Submission } from 'shared-types';
 import type { QuizDao } from '../dao/quiz.dao.ts';
 import type { SubmissionDao } from '../dao/submission.dao.ts';
 import type { QuizModel } from '../model/quiz.model.ts';
@@ -21,6 +21,18 @@ function numericValue(value: string): number | undefined {
   if (!Number.isFinite(denominator) || denominator === 0) return undefined;
   const result = numerator / denominator;
   return Number.isFinite(result) ? result : undefined;
+}
+
+function matchesFormat(value: string, format: AcceptedFormat): boolean {
+  const input = value.trim();
+  switch (format) {
+    case 'integer':
+      return /^[+-]?\d+$/.test(input);
+    case 'decimal':
+      return /^[+-]?(?:\d+\.\d*|\.\d+)$/.test(input);
+    case 'fraction':
+      return /^[+-]?\d+\/[+-]?\d+$/.test(input) && numericValue(input) !== undefined;
+  }
 }
 
 function answersMatch(expected: string, actual: string | undefined): boolean {
@@ -107,6 +119,14 @@ export class QuizService {
       if (quiz.questionType === 'input') {
         if (typeof answer !== 'string' || question.correctAnswer === undefined) {
           throw new ValidationError(`Question "${questionId}" needs a text answer.`);
+        }
+        if (
+          question.acceptedFormats?.length &&
+          !question.acceptedFormats.some((format) => matchesFormat(answer, format))
+        ) {
+          throw new ValidationError(
+            `Question "${questionId}" answer must use one of these formats: ${question.acceptedFormats.join(', ')}.`,
+          );
         }
       } else {
         if (typeof choiceId !== 'string') {

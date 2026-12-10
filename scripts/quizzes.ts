@@ -23,11 +23,16 @@ export const quizzes: Quiz[] = [
     description: 'Add, subtract, multiply and compare fractions.',
     questionType: 'input',
     questions: [
-      { id: 'q1', text: 'What is $34 + 27$?', correctAnswer: '61' },
-      { id: 'q2', text: 'What is $83 - 46$?', correctAnswer: '37' },
-      { id: 'q3', text: 'What is $7 \\times 8$?', correctAnswer: '56' },
-      { id: 'q4', text: 'What is half of $18$?', correctAnswer: '9' },
-      { id: 'q5', text: 'Which is larger, $\\frac{1}{2}$ or $\\frac{1}{4}$?', correctAnswer: '1/2' },
+      { id: 'q1', text: 'What is $34 + 27$?', correctAnswer: '61', acceptedFormats: ['integer'] },
+      { id: 'q2', text: 'What is $83 - 46$?', correctAnswer: '37', acceptedFormats: ['integer'] },
+      { id: 'q3', text: 'What is $7 \\times 8$?', correctAnswer: '56', acceptedFormats: ['integer'] },
+      { id: 'q4', text: 'What is half of $18$?', correctAnswer: '9', acceptedFormats: ['integer'] },
+      {
+        id: 'q5',
+        text: 'Which is larger, $\\frac{1}{2}$ or $\\frac{1}{4}$?',
+        correctAnswer: '1/2',
+        acceptedFormats: ['fraction', 'decimal'],
+      },
     ],
   },
   {

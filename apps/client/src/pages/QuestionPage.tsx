@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import type { Answer } from 'shared-types';
+import type { AcceptedFormat, Answer } from 'shared-types';
 import { ApiError, submitAnswers } from '../api';
 import { Button } from '../components/Button';
 import { ChoiceCard } from '../components/ChoiceCard';
@@ -10,6 +10,27 @@ import { MathText } from '../components/MathText';
 import { QuizProgress } from '../components/QuizProgress';
 import { useQuizSession } from '../session/QuizSessionContext';
 import styles from './Pages.module.scss';
+
+function matchesFormat(value: string, format: AcceptedFormat): boolean {
+  const input = value.trim();
+  switch (format) {
+    case 'integer':
+      return /^[+-]?\d+$/.test(input);
+    case 'decimal':
+      return /^[+-]?(?:\d+\.\d*|\.\d+)$/.test(input);
+    case 'fraction':
+      return /^[+-]?\d+\/[+-]?\d+$/.test(input) && Number(input.split('/')[1]) !== 0;
+  }
+}
+
+function formatExamples(formats: AcceptedFormat[]): string {
+  const examples: Record<AcceptedFormat, string> = {
+    integer: '12',
+    decimal: '0.5 or .5',
+    fraction: '1/2',
+  };
+  return formats.map((format) => `${format} (for example, ${examples[format]})`).join(' or ');
+}
 
 export function QuestionPage() {
   const { id = '' } = useParams();
@@ -62,7 +83,15 @@ export function QuestionPage() {
   }
 
   const failed = errorDetail !== null;
-  const hasAnswer = selected?.trim() !== '' && selected !== undefined;
+  const acceptedFormats = question.acceptedFormats ?? [];
+  const hasValue = selected !== undefined && selected.trim() !== '';
+  const validFormat =
+    acceptedFormats.length === 0 ||
+    (hasValue && acceptedFormats.some((format) => matchesFormat(selected, format)));
+  const hasAnswer = hasValue && validFormat;
+  const inputHint = hasValue && !validFormat
+    ? `Use ${formatExamples(acceptedFormats)}.`
+    : undefined;
   const label = failed
     ? 'Try again'
     : isLast
@@ -93,12 +122,14 @@ export function QuestionPage() {
             <input
               id={`answer-${question.id}`}
               aria-label="Your answer"
+              aria-describedby={`answer-hint-${question.id}`}
+              aria-invalid={hasValue && !validFormat}
               ref={answerInputRef}
               className={styles.nameInput}
               type="text"
               autoComplete="off"
               autoCapitalize="off"
-              inputMode="text"
+              inputMode={acceptedFormats.includes('fraction') ? 'text' : 'decimal'}
               placeholder="Type your answer"
               value={selected ?? ''}
               onChange={(event) => dispatch({ type: 'selectAnswer', value: event.target.value })}
@@ -117,7 +148,11 @@ export function QuestionPage() {
             detail={errorDetail}
           />
         )}
-        <Actions hint={hasAnswer ? undefined : 'Pick an answer to go on.'}>
+        <Actions
+          hint={question.choices ? (hasAnswer ? undefined : 'Pick an answer to go on.') : inputHint}
+          hintId={!question.choices ? `answer-hint-${question.id}` : undefined}
+          hintRole={!question.choices ? 'status' : undefined}
+        >
           <Button disabled={!hasAnswer || submitting} onClick={onClick}>
             {label}
           </Button>

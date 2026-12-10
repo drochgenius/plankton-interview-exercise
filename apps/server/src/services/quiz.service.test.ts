@@ -30,6 +30,8 @@ describe('QuizService', () => {
     const quiz = await service.getQuiz('sample');
     assert.equal(quiz.questions.length, 2);
     assert.ok(!JSON.stringify(quiz).includes('correctChoiceId'));
+    assert.ok(!JSON.stringify(quiz).includes('correctAnswer'));
+    assert.ok(!JSON.stringify(quiz).includes('acceptedFormats'));
   });
 
   it('throws NotFoundError for an unknown quiz', async () => {
@@ -90,7 +92,14 @@ describe('QuizService', () => {
         title: 'Math Practice',
         description: 'Input quiz.',
         questionType: 'input',
-        questions: [{ id: 'q1', text: 'Enter one half.', correctAnswer: '1/2' }],
+        questions: [
+          {
+            id: 'q1',
+            text: 'Enter one half.',
+            correctAnswer: '1/2',
+            acceptedFormats: ['fraction', 'decimal'],
+          },
+        ],
       };
       service = new QuizService(new InMemoryQuizDao([inputQuiz]), submissionDao);
 
@@ -101,6 +110,32 @@ describe('QuizService', () => {
         });
         assert.equal(result.score, 1, `expected ${answer} to be accepted as one half`);
       }
+    });
+
+    it('rejects non-numeric input when a question only accepts numbers', async () => {
+      const inputQuiz: Quiz = {
+        id: 'math-practice',
+        title: 'Math Practice',
+        description: 'Input quiz.',
+        questionType: 'input',
+        questions: [
+          {
+            id: 'q1',
+            text: 'Enter one half.',
+            correctAnswer: '1/2',
+            acceptedFormats: ['fraction', 'decimal'],
+          },
+        ],
+      };
+      service = new QuizService(new InMemoryQuizDao([inputQuiz]), submissionDao);
+
+      await assert.rejects(
+        service.submit('math-practice', {
+          participantName: 'Sam',
+          answers: [{ questionId: 'q1', answer: 'one half' }],
+        }),
+        ValidationError,
+      );
     });
 
     it('counts unanswered questions as wrong', async () => {

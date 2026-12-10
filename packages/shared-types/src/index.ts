@@ -3,12 +3,15 @@ export interface Choice {
   text: string;
 }
 
+export type AcceptedFormat = 'integer' | 'decimal' | 'fraction';
+
 export interface Question {
   id: string;
   text: string;
   choices?: Choice[];
   correctChoiceId?: string;
   correctAnswer?: string;
+  acceptedFormats?: AcceptedFormat[];
 }
 
 export interface Quiz {

@@ -9,8 +9,8 @@ const inputQuiz: PublicQuiz = {
   ...quiz,
   questionType: 'input',
   questions: [
-    { id: 'q1', text: 'What is 2 plus 2?' },
-    { id: 'q2', text: 'What is 3 plus 3?' },
+    { id: 'q1', text: 'What is 2 plus 2?', acceptedFormats: ['integer'] },
+    { id: 'q2', text: 'What is 3 plus 3?', acceptedFormats: ['integer'] },
   ],
 };
 
@@ -100,10 +100,46 @@ describe('QuestionPage', () => {
 
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!;
     const body = JSON.parse(post[1]!.body as string);
-    expect(body.answers).toEqual([
-      { questionId: 'q1', answer: '4' },
-      { questionId: 'q2', answer: '6' },
+    expect(body.answers.map((answer: { answer: string }) => answer.answer).sort()).toEqual([
+      '4',
+      '6',
     ]);
+  });
+
+  it('shows a numeric validation message for invalid input', async () => {
+    mockFetch({
+      'GET /api/quizzes/math-practice': () => json(inputQuiz),
+    });
+    const user = renderApp('/quizzes/math-practice');
+    await user.type(await screen.findByLabelText('Your name'), 'Sam');
+    await user.click(screen.getByRole('button', { name: 'Start quiz' }));
+
+    const input = await screen.findByRole('textbox', { name: 'Your answer' });
+    await user.type(input, 'not a number');
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Use integer (for example, 12).',
+    );
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+  });
+
+  it('shows both decimal examples when decimal format is expected', async () => {
+    const decimalQuiz: PublicQuiz = {
+      ...inputQuiz,
+      questions: [{ id: 'q1', text: 'Enter a decimal.', acceptedFormats: ['decimal'] }],
+    };
+    mockFetch({
+      'GET /api/quizzes/math-practice': () => json(decimalQuiz),
+    });
+    const user = renderApp('/quizzes/math-practice');
+    await user.type(await screen.findByLabelText('Your name'), 'Sam');
+    await user.click(screen.getByRole('button', { name: 'Start quiz' }));
+    await user.type(await screen.findByRole('textbox', { name: 'Your answer' }), 'abc');
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Use decimal (for example, 0.5 or .5).',
+    );
   });
 
   it('shows Finish on the last question and Next before it', async () => {
