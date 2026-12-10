@@ -8,6 +8,32 @@ import { NotFoundError, ValidationError } from './errors.ts';
 
 export const MAX_NAME_LENGTH = 50;
 
+function numericValue(value: string): number | undefined {
+  const input = value.trim();
+  const numberPattern = '[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
+  const match = input.match(new RegExp(`^(${numberPattern})(?:/(${numberPattern}))?$`));
+  if (!match) return undefined;
+
+  const numerator = Number(match[1]);
+  if (!match[2]) return Number.isFinite(numerator) ? numerator : undefined;
+
+  const denominator = Number(match[2]);
+  if (!Number.isFinite(denominator) || denominator === 0) return undefined;
+  const result = numerator / denominator;
+  return Number.isFinite(result) ? result : undefined;
+}
+
+function answersMatch(expected: string, actual: string | undefined): boolean {
+  if (actual === undefined) return false;
+  const expectedNumber = numericValue(expected);
+  const actualNumber = numericValue(actual);
+  if (expectedNumber !== undefined && actualNumber !== undefined) {
+    return Math.abs(expectedNumber - actualNumber) <=
+      Number.EPSILON * 8 * Math.max(1, Math.abs(expectedNumber), Math.abs(actualNumber));
+  }
+  return expected.trim().toLowerCase() === actual.trim().toLowerCase();
+}
+
 export class QuizService {
   quizDao: QuizDao;
   submissionDao: SubmissionDao;
@@ -108,7 +134,7 @@ export class QuizService {
     return answers.filter((answer) => {
       const question = quiz.questions.find((q) => q.id === answer.questionId);
       if (quiz.questionType === 'input') {
-        return question?.correctAnswer?.trim().toLowerCase() === answer.answer?.trim().toLowerCase();
+        return question?.correctAnswer !== undefined && answersMatch(question.correctAnswer, answer.answer);
       }
       return question?.correctChoiceId === answer.choiceId;
     }).length;

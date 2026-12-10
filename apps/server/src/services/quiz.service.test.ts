@@ -84,6 +84,25 @@ describe('QuizService', () => {
       assert.deepEqual(submissionDao.saved[0]?.answers, [{ questionId: 'q1', answer: '4' }]);
     });
 
+    it('accepts equivalent fraction and decimal input answers', async () => {
+      const inputQuiz: Quiz = {
+        id: 'math-practice',
+        title: 'Math Practice',
+        description: 'Input quiz.',
+        questionType: 'input',
+        questions: [{ id: 'q1', text: 'Enter one half.', correctAnswer: '1/2' }],
+      };
+      service = new QuizService(new InMemoryQuizDao([inputQuiz]), submissionDao);
+
+      for (const answer of ['1/2', '0.5', '.5']) {
+        const result = await service.submit('math-practice', {
+          participantName: 'Sam',
+          answers: [{ questionId: 'q1', answer }],
+        });
+        assert.equal(result.score, 1, `expected ${answer} to be accepted as one half`);
+      }
+    });
+
     it('counts unanswered questions as wrong', async () => {
       const result = await service.submit('sample', {
         participantName: 'Sam',
