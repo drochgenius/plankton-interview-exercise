@@ -22,7 +22,7 @@ describe('sessionReducer', () => {
   });
 
   it('start replaces an earlier session', () => {
-    const old = sessionReducer(started(), { type: 'selectAnswer', choiceId: 'a' });
+    const old = sessionReducer(started(), { type: 'selectAnswer', value: 'a' });
     const fresh = sessionReducer(old, {
       type: 'start',
       quizId: 'quiz',
@@ -35,9 +35,9 @@ describe('sessionReducer', () => {
 
   it('selectAnswer records the choice for the current question and can change it', () => {
     let state: ReturnType<typeof sessionReducer> = started();
-    state = sessionReducer(state, { type: 'selectAnswer', choiceId: 'a' });
+    state = sessionReducer(state, { type: 'selectAnswer', value: 'a' });
     expect(state?.answers).toEqual({ q1: 'a' });
-    state = sessionReducer(state, { type: 'selectAnswer', choiceId: 'b' });
+    state = sessionReducer(state, { type: 'selectAnswer', value: 'b' });
     expect(state?.answers).toEqual({ q1: 'b' });
   });
 
@@ -66,6 +66,6 @@ describe('sessionReducer', () => {
 
   it('ignores actions when there is no session', () => {
     expect(sessionReducer(null, { type: 'next' })).toBeNull();
-    expect(sessionReducer(null, { type: 'selectAnswer', choiceId: 'a' })).toBeNull();
+    expect(sessionReducer(null, { type: 'selectAnswer', value: 'a' })).toBeNull();
   });
 });

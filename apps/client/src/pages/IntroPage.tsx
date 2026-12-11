@@ -13,8 +13,8 @@ import styles from './Pages.module.scss';
 const STEPS = [
   'Type your name.',
   'Read each question.',
-  'Tap the answer you think is right.',
-  'Press Next to go on.',
+  'Tap or type the answer you think is right.',
+  'Press Next or Submit to go on.',
   'See your score at the end!',
 ];
 
@@ -33,6 +33,7 @@ export function IntroPage() {
     dispatch({
       type: 'start',
       quizId: id,
+      questionType: query.data.questionType,
       participantName: name.trim(),
       questions: shuffle(query.data.questions),
     });

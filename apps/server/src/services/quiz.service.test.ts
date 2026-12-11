@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
+import type { Quiz } from 'shared-types';
 import { InMemoryQuizDao, InMemorySubmissionDao } from '../test-helpers.ts';
 import { NotFoundError, ValidationError } from './errors.ts';
 import { QuizService } from './quiz.service.ts';
@@ -29,6 +30,8 @@ describe('QuizService', () => {
     const quiz = await service.getQuiz('sample');
     assert.equal(quiz.questions.length, 2);
     assert.ok(!JSON.stringify(quiz).includes('correctChoiceId'));
+    assert.ok(!JSON.stringify(quiz).includes('correctAnswer'));
+    assert.ok(!JSON.stringify(quiz).includes('acceptedFormats'));
   });
 
   it('throws NotFoundError for an unknown quiz', async () => {
@@ -61,6 +64,103 @@ describe('QuizService', () => {
         ],
       });
       assert.equal(result.score, 0);
+    });
+
+    it('trims entered answers before saving and scores them against correctAnswer', async () => {
+      const inputQuiz: Quiz = {
+        id: 'math-practice',
+        title: 'Math Practice',
+        description: 'Input quiz.',
+        questionType: 'input',
+        questions: [{ id: 'q1', text: '2 + 2?', correctAnswer: '4' }],
+      };
+      service = new QuizService(new InMemoryQuizDao([inputQuiz]), submissionDao);
+
+      const result = await service.submit('math-practice', {
+        participantName: 'Sam',
+        answers: [{ questionId: 'q1', answer: ' 4  ' }],
+      });
+
+      assert.equal(result.score, 1);
+      assert.deepEqual(result.answers, [{ questionId: 'q1', answer: '4' }]);
+      assert.deepEqual(submissionDao.saved[0]?.answers, [{ questionId: 'q1', answer: '4' }]);
+    });
+
+    it('accepts equivalent fraction and decimal input answers', async () => {
+      const inputQuiz: Quiz = {
+        id: 'math-practice',
+        title: 'Math Practice',
+        description: 'Input quiz.',
+        questionType: 'input',
+        questions: [
+          {
+            id: 'q1',
+            text: 'Enter one half.',
+            correctAnswer: '1/2',
+            acceptedFormats: ['fraction', 'decimal'],
+          },
+        ],
+      };
+      service = new QuizService(new InMemoryQuizDao([inputQuiz]), submissionDao);
+
+      for (const answer of ['1/2', '0.5', '.5']) {
+        const result = await service.submit('math-practice', {
+          participantName: 'Sam',
+          answers: [{ questionId: 'q1', answer }],
+        });
+        assert.equal(result.score, 1, `expected ${answer} to be accepted as one half`);
+      }
+    });
+
+    it('rejects non-numeric input when a question only accepts numbers', async () => {
+      const inputQuiz: Quiz = {
+        id: 'math-practice',
+        title: 'Math Practice',
+        description: 'Input quiz.',
+        questionType: 'input',
+        questions: [
+          {
+            id: 'q1',
+            text: 'Enter one half.',
+            correctAnswer: '1/2',
+            acceptedFormats: ['fraction', 'decimal'],
+          },
+        ],
+      };
+      service = new QuizService(new InMemoryQuizDao([inputQuiz]), submissionDao);
+
+      await assert.rejects(
+        service.submit('math-practice', {
+          participantName: 'Sam',
+          answers: [{ questionId: 'q1', answer: 'one half' }],
+        }),
+        ValidationError,
+      );
+    });
+
+    it('accepts text answers such as 2a when text format is allowed', async () => {
+      const inputQuiz: Quiz = {
+        id: 'algebra-practice',
+        title: 'Algebra Practice',
+        description: 'Input quiz.',
+        questionType: 'input',
+        questions: [
+          {
+            id: 'q1',
+            text: 'Enter the expression.',
+            correctAnswer: '2a',
+            acceptedFormats: ['text'],
+          },
+        ],
+      };
+      service = new QuizService(new InMemoryQuizDao([inputQuiz]), submissionDao);
+
+      const result = await service.submit('algebra-practice', {
+        participantName: 'Sam',
+        answers: [{ questionId: 'q1', answer: '2a' }],
+      });
+
+      assert.equal(result.score, 1);
     });
 
     it('counts unanswered questions as wrong', async () => {

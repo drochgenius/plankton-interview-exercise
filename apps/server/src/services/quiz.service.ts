@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Answer, PublicQuiz, QuizSummary, Submission } from 'shared-types';
+import type { AcceptedFormat, Answer, PublicQuiz, QuizSummary, Submission } from 'shared-types';
 import type { QuizDao } from '../dao/quiz.dao.ts';
 import type { SubmissionDao } from '../dao/submission.dao.ts';
 import type { QuizModel } from '../model/quiz.model.ts';
@@ -7,6 +7,46 @@ import { SubmissionModel } from '../model/submission.model.ts';
 import { NotFoundError, ValidationError } from './errors.ts';
 
 export const MAX_NAME_LENGTH = 50;
+
+function numericValue(value: string): number | undefined {
+  const input = value.trim();
+  const numberPattern = '[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
+  const match = input.match(new RegExp(`^(${numberPattern})(?:/(${numberPattern}))?$`));
+  if (!match) return undefined;
+
+  const numerator = Number(match[1]);
+  if (!match[2]) return Number.isFinite(numerator) ? numerator : undefined;
+
+  const denominator = Number(match[2]);
+  if (!Number.isFinite(denominator) || denominator === 0) return undefined;
+  const result = numerator / denominator;
+  return Number.isFinite(result) ? result : undefined;
+}
+
+function matchesFormat(value: string, format: AcceptedFormat): boolean {
+  const input = value.trim();
+  switch (format) {
+    case 'text':
+      return input.length > 0;
+    case 'integer':
+      return /^[+-]?\d+$/.test(input);
+    case 'decimal':
+      return /^[+-]?(?:\d+\.\d*|\.\d+)$/.test(input);
+    case 'fraction':
+      return /^[+-]?\d+\/[+-]?\d+$/.test(input) && numericValue(input) !== undefined;
+  }
+}
+
+function answersMatch(expected: string, actual: string | undefined): boolean {
+  if (actual === undefined) return false;
+  const expectedNumber = numericValue(expected);
+  const actualNumber = numericValue(actual);
+  if (expectedNumber !== undefined && actualNumber !== undefined) {
+    return Math.abs(expectedNumber - actualNumber) <=
+      Number.EPSILON * 8 * Math.max(1, Math.abs(expectedNumber), Math.abs(actualNumber));
+  }
+  return expected.trim().toLowerCase() === actual.trim().toLowerCase();
+}
 
 export class QuizService {
   quizDao: QuizDao;
@@ -70,22 +110,43 @@ export class QuizService {
     const seen = new Set<string>();
     const validated: Answer[] = [];
     for (const item of answers) {
-      const { questionId, choiceId } = (item ?? {}) as Record<string, unknown>;
-      if (typeof questionId !== 'string' || typeof choiceId !== 'string') {
-        throw new ValidationError('Each answer needs a questionId and a choiceId.');
+      const { questionId, choiceId, answer } = (item ?? {}) as Record<string, unknown>;
+      if (typeof questionId !== 'string') {
+        throw new ValidationError('Each answer needs a questionId.');
       }
       const question = quiz.questions.find((q) => q.id === questionId);
       if (!question) {
         throw new ValidationError(`Unknown questionId "${questionId}".`);
       }
-      if (!question.choices.some((c) => c.id === choiceId)) {
-        throw new ValidationError(`Unknown choiceId "${choiceId}" for question "${questionId}".`);
+      if (quiz.questionType === 'input') {
+        if (typeof answer !== 'string' || question.correctAnswer === undefined) {
+          throw new ValidationError(`Question "${questionId}" needs a text answer.`);
+        }
+        if (
+          question.acceptedFormats?.length &&
+          !question.acceptedFormats.some((format) => matchesFormat(answer, format))
+        ) {
+          throw new ValidationError(
+            `Question "${questionId}" answer must use one of these formats: ${question.acceptedFormats.join(', ')}.`,
+          );
+        }
+      } else {
+        if (typeof choiceId !== 'string') {
+          throw new ValidationError(`Question "${questionId}" needs a choiceId.`);
+        }
+        if (!question.choices?.some((c) => c.id === choiceId)) {
+          throw new ValidationError(`Unknown choiceId "${choiceId}" for question "${questionId}".`);
+        }
       }
       if (seen.has(questionId)) {
         throw new ValidationError(`Question "${questionId}" is answered more than once.`);
       }
       seen.add(questionId);
-      validated.push({ questionId, choiceId });
+      validated.push(
+        quiz.questionType === 'input'
+          ? { questionId, answer: (answer as string).trim() }
+          : { questionId, choiceId: choiceId as string },
+      );
     }
     return { participantName: participantName.trim(), answers: validated };
   }
@@ -94,6 +155,9 @@ export class QuizService {
   private score(quiz: QuizModel, answers: Answer[]): number {
     return answers.filter((answer) => {
       const question = quiz.questions.find((q) => q.id === answer.questionId);
+      if (quiz.questionType === 'input') {
+        return question?.correctAnswer !== undefined && answersMatch(question.correctAnswer, answer.answer);
+      }
       return question?.correctChoiceId === answer.choiceId;
     }).length;
   }

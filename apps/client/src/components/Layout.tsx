@@ -18,11 +18,25 @@ export function Card({ children }: { children: ReactNode }) {
 }
 
 /** The main button goes here, with an optional hint that says why it is off. */
-export function Actions({ children, hint }: { children: ReactNode; hint?: string }) {
+export function Actions({
+  children,
+  hint,
+  hintId,
+  hintRole,
+}: {
+  children: ReactNode;
+  hint?: string;
+  hintId?: string;
+  hintRole?: 'status';
+}) {
   return (
     <div className={styles.actions}>
       {children}
-      {hint && <p className={styles.hint}>{hint}</p>}
+      {hint && (
+        <p id={hintId} className={styles.hint} role={hintRole} aria-live={hintRole ? 'polite' : undefined}>
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

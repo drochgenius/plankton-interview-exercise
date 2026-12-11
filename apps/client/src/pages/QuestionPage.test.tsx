@@ -1,9 +1,18 @@
 import { screen, within } from '@testing-library/react';
+import type { PublicQuiz } from 'shared-types';
 import { json, mockFetch, quiz, renderApp } from '../test-utils';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const quizRoute = { 'GET /api/quizzes/math-practice': () => json(quiz) };
+const inputQuiz: PublicQuiz = {
+  ...quiz,
+  questionType: 'input',
+  questions: [
+    { id: 'q1', text: 'What is 2 plus 2?', acceptedFormats: ['integer'] },
+    { id: 'q2', text: 'What is 3 plus 3?', acceptedFormats: ['integer'] },
+  ],
+};
 
 async function startQuiz(routes: Record<string, () => Response | Promise<Response>> = {}) {
   const fetchMock = mockFetch({ ...quizRoute, ...routes });
@@ -42,6 +51,110 @@ describe('QuestionPage', () => {
     await user.click(second!);
     expect(first).not.toBeChecked();
     expect(second).toBeChecked();
+  });
+
+  it('advances on Enter and focuses the next input question', async () => {
+    mockFetch({
+      'GET /api/quizzes/math-practice': () => json(inputQuiz),
+    });
+    const user = renderApp('/quizzes/math-practice');
+    await user.type(await screen.findByLabelText('Your name'), 'Sam');
+    await user.click(screen.getByRole('button', { name: 'Start quiz' }));
+
+    const firstInput = await screen.findByLabelText('Your answer');
+    expect(firstInput).toHaveFocus();
+    await user.type(firstInput, '4{Enter}');
+
+    expect(await screen.findByText(/Question 2 of 2/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Your answer')).toHaveFocus();
+  });
+
+  it('trims input answers before submitting and does not allow whitespace-only answers', async () => {
+    const submission = {
+      id: 's1',
+      quizId: 'math-practice',
+      participantName: 'Sam',
+      answers: [],
+      score: 2,
+      total: 2,
+      submittedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const fetchMock = mockFetch({
+      'GET /api/quizzes/math-practice': () => json(inputQuiz),
+      'POST /api/quizzes/math-practice/submissions': () => json(submission, 201),
+    });
+    const user = renderApp('/quizzes/math-practice');
+    await user.type(await screen.findByLabelText('Your name'), 'Sam');
+    await user.click(screen.getByRole('button', { name: 'Start quiz' }));
+
+    const firstInput = await screen.findByLabelText('Your answer');
+    await user.type(firstInput, '   ');
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    await user.clear(firstInput);
+    await user.type(firstInput, ' 4 ');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    const secondInput = await screen.findByLabelText('Your answer');
+    await user.type(secondInput, ' 6 ');
+    await user.click(screen.getByRole('button', { name: 'Finish' }));
+
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!;
+    const body = JSON.parse(post[1]!.body as string);
+    expect(body.answers.map((answer: { answer: string }) => answer.answer).sort()).toEqual([
+      '4',
+      '6',
+    ]);
+  });
+
+  it('filters non-numeric characters when integer format is expected', async () => {
+    mockFetch({
+      'GET /api/quizzes/math-practice': () => json(inputQuiz),
+    });
+    const user = renderApp('/quizzes/math-practice');
+    await user.type(await screen.findByLabelText('Your name'), 'Sam');
+    await user.click(screen.getByRole('button', { name: 'Start quiz' }));
+
+    const input = await screen.findByLabelText('Your answer');
+    await user.type(input, 'not a number');
+
+    expect((input as HTMLInputElement).value).toBe('');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+  });
+
+  it('accepts decimal notation and filters non-numeric characters', async () => {
+    const decimalQuiz: PublicQuiz = {
+      ...inputQuiz,
+      questions: [{ id: 'q1', text: 'Enter a decimal.', acceptedFormats: ['decimal'] }],
+    };
+    mockFetch({
+      'GET /api/quizzes/math-practice': () => json(decimalQuiz),
+    });
+    const user = renderApp('/quizzes/math-practice');
+    await user.type(await screen.findByLabelText('Your name'), 'Sam');
+    await user.click(screen.getByRole('button', { name: 'Start quiz' }));
+    const input = await screen.findByLabelText('Your answer');
+    await user.type(input, '.5abc');
+
+    expect(Number((input as HTMLInputElement).value)).toBe(0.5);
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled();
+  });
+
+  it('accepts alphanumeric answers when text format is allowed', async () => {
+    const textQuiz: PublicQuiz = {
+      ...inputQuiz,
+      questions: [{ id: 'q1', text: 'Enter an algebraic answer.', acceptedFormats: ['text'] }],
+    };
+    mockFetch({ 'GET /api/quizzes/math-practice': () => json(textQuiz) });
+    const user = renderApp('/quizzes/math-practice');
+    await user.type(await screen.findByLabelText('Your name'), 'Sam');
+    await user.click(screen.getByRole('button', { name: 'Start quiz' }));
+    const input = await screen.findByLabelText('Your answer');
+    expect(input).toHaveAttribute('type', 'text');
+    await user.type(input, '2a');
+
+    expect(input).toHaveValue('2a');
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled();
   });
 
   it('shows Finish on the last question and Next before it', async () => {
